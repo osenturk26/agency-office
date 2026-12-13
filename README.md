@@ -38,7 +38,7 @@ Paneli `~/.ajans/son.jsonl` besliyor (SSE ile `/olaylar` uç noktası).
 | `onay_bekleniyor` | Karar kapısı; kullanıcı bekleniyor |
 | `tur_bitti` | Tur kapandı |
 
-Zamanlamanın kaynağı **hook'lar**: `PreToolUse`/`PostToolUse`, matcher `Task`.
+Zamanlamanın kaynağı **hook'lar**: `PreToolUse`/`PostToolUse`, matcher `Task|Agent`.
 Orkestratörün ne yaptığını söylemesi değil, harness'ın ne zaman gerçekten ajan
 başlattığı. Orkestratör yalnızca anlamı yazar (`dalga_plani`).
 

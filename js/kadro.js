@@ -59,7 +59,7 @@ export const AJANLAR = [
   a('satis-planci',              'buyume',     'sonnet', 3, 'funnel + demo akışı'),
   // ── Denetim ──────────────────────────────────────────────────────
   a('celiski-denetcisi',         'denetim',    'opus',   9, 'notlar arası tutarlılık'),
-  a('kaynak-dogrulayici',        'denetim',    'haiku',  9, 'kaynak etiketleri denetleniyor'),
+  a('kaynak-dogrulayici',        'denetim',    'script', 9, 'kaynak etiketleri denetleniyor'),   // ajan değil, deterministik script
 ];
 
 export const SEFLER = [
@@ -91,7 +91,9 @@ export const MOLADA = [DURUM.LANGIRT, DURUM.KONSOL, DURUM.KAHVE,
                        DURUM.SOHBET, DURUM.TELEFON, DURUM.MOLA];
 
 // Masa boyutu modele göre — tasarım dokümanı §16
-export const MODEL_OLCU = { opus: 1.14, sonnet: 1.0, haiku: 0.88 };
+// Masa genişliği modele göre. `script` modelsiz çalışan kaynak-dogrulayici için:
+// kadroda görünür ama bir model çalıştırmaz, en dar masada oturur.
+export const MODEL_OLCU = { opus: 1.14, sonnet: 1.0, haiku: 0.88, script: 0.88 };
 
 /** Senaryo: gerçek olay akışının yerine geçen sahte zaman çizelgesi. */
 export function senaryoKur(ofis) {

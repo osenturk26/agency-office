@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// Ofis için küçük statik sunucu.
-// İleride: ~/.ajans/son.jsonl dosyasını izleyip SSE ile yayınlayacak.
-// Şu an sahne kendi sahte senaryosuyla çalışıyor, sunucu yalnızca dosya servis ediyor
-// (ES modülleri file:// üzerinden CORS'a takıldığı için gerekli).
+// Ofis için küçük statik sunucu + canlı olay akışı.
+// ~/.ajans/son.jsonl izlenir, her satır SSE ile /olaylar üzerinden yayınlanır.
+// Statik servis de gerekli: ES modülleri file:// üzerinden CORS'a takılıyor.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -21,6 +20,7 @@ const TIP = {
 };
 
 const sseIstemciler = new Set();
+const satirlar = [];   // bu oturumun olayları; geç bağlanan istemciye tekrar oynatılır
 
 const sunucu = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -31,6 +31,8 @@ const sunucu = createServer(async (req, res) => {
       'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive',
     });
     res.write(': bagli\n\n');
+    // Geç bağlanan istemci yarı yolda kalmasın: o ana kadarki satırlar tekrar oynatılır.
+    for (const satir of satirlar) res.write(`data: ${satir}\n\n`);
     sseIstemciler.add(res);
     req.on('close', () => sseIstemciler.delete(res));
     return;
@@ -47,27 +49,51 @@ const sunucu = createServer(async (req, res) => {
   createReadStream(tam).pipe(res);
 });
 
-/** Olay dosyasını izle, yeni satırları SSE ile yayınla. */
+/** Olay dosyasını izler ve yeni satırları SSE ile yayınlar.
+ *  Üç duruma dayanıklı olmak zorunda:
+ *   - dosya henüz yok (ilk `/ajans` koşusundan önce) → oluşana kadar yoklar
+ *   - dosya sıfırlandı (`oturum_basladi` son.jsonl'i baştan yazar) → baştan okur
+ *   - fs.watch olayı kaçırdı (macOS'ta olur) → yedek yoklama
+ */
 function olaylariIzle() {
-  if (!existsSync(OLAY_DOSYA)) {
-    console.log(`  olay dosyası yok (${OLAY_DOSYA}) — sahne sahte senaryoyla çalışacak`);
-    return;
-  }
   let okunan = 0;
-  const oku = async () => {
-    try {
-      const metin = await readFile(OLAY_DOSYA, 'utf8');
-      const yeni = metin.slice(okunan);
-      okunan = metin.length;
-      for (const satir of yeni.split('\n')) {
-        if (!satir.trim()) continue;
-        for (const c of sseIstemciler) c.write(`data: ${satir}\n\n`);
-      }
-    } catch { /* dosya döndürülmüş olabilir */ }
+  let izleniyor = false;
+
+  const yayinla = (satir) => {
+    satirlar.push(satir);
+    if (satirlar.length > 2000) satirlar.shift();
+    for (const c of sseIstemciler) c.write(`data: ${satir}\n\n`);
   };
-  oku();
-  watch(OLAY_DOSYA, { persistent: false }, oku);
-  console.log(`  olay dosyası izleniyor: ${OLAY_DOSYA}`);
+
+  const oku = async () => {
+    let metin;
+    try { metin = await readFile(OLAY_DOSYA, 'utf8'); } catch { return; }
+    if (metin.length < okunan) { okunan = 0; satirlar.length = 0; }  // dosya sıfırlandı
+    if (metin.length === okunan) return;
+    const yeni = metin.slice(okunan);
+    okunan = metin.length;
+    for (const satir of yeni.split('\n')) {
+      if (satir.trim()) yayinla(satir.trim());
+    }
+  };
+
+  const izlemeyiBasla = () => {
+    if (izleniyor) return;
+    izleniyor = true;
+    try { watch(OLAY_DOSYA, { persistent: false }, oku); } catch { izleniyor = false; }
+    console.log(`  olay dosyası izleniyor: ${OLAY_DOSYA}`);
+  };
+
+  if (existsSync(OLAY_DOSYA)) { oku().then(izlemeyiBasla); }
+  else console.log(`  olay dosyası yok (${OLAY_DOSYA}) — sahne sahte senaryoyla açılır`);
+
+  // Yedek yoklama: dosya sonradan oluşursa yakalar, kaçan watch olayını telafi eder.
+  const zamanlayici = setInterval(() => {
+    if (!existsSync(OLAY_DOSYA)) return;
+    izlemeyiBasla();
+    oku();
+  }, 1500);
+  zamanlayici.unref();
 }
 
 sunucu.listen(PORT, () => {

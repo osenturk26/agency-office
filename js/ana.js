@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { AJANLAR, SEFLER, DEPTS, ODA, PATRON_Z, TOPLANTI, MOLA, KAPI, KAHVE,
          DURUM, DURUM_RENK, MODEL_OLCU, MOLADA, senaryoKur } from './kadro.js';
+import { akisBagla } from './akis.js';
 import * as F from './mobilya.js';
 import { karakterKur, etiketYap } from './ajan.js';
 
@@ -237,6 +238,8 @@ function bosKoltuk() { return toplantiKoltuk.find(k => !k.dolu); }
 
 const ofis = {
   faz(metin) { fazMetni = metin; },
+  /** Dalga planından gelen görev metnini ajana geçirir (canlı akışta kullanılır). */
+  gorevVer(id, gorev) { const a = bul(id); if (a && gorev) a.gorev = gorev; },
   ajanGir(id, toplanti) {
     const a = bul(id); if (!a) return;
     a.pos = { x: KAPI.x, z: KAPI.z + (Math.random() - .5) * .7 };
@@ -254,11 +257,11 @@ const ofis = {
       else molayaGonder(a);
     }
   },
-  ajanBitir(id) {
+  ajanBitir(id, not) {
     const a = bul(id); if (!a || a.durum === DURUM.GELMEDI) return;
     a.cikisZamani = saat + 13 + Math.random() * 12;
     a.bekle = saat + .5 + Math.random() * 8;   // işi biten masadan hemen fırlamıyor
-    a.not = 'işi bitti';
+    a.not = not || 'işi bitti';
   },
   ajanHata(id) {
     const a = bul(id); if (!a) return;
@@ -311,6 +314,7 @@ function rastgeleNokta(dept) {
 
 /* ═══════════════ döngü ═══════════════ */
 let saat = 0, adim = 0, oynat = true, hiz = 1, fazMetni = 'ofis kapalı';
+let canli = false;   // gerçek olay geldiyse sahte senaryo susar
 let secili = null, uzerinde = null;
 const senaryo = senaryoKur(ofis);
 
@@ -321,7 +325,8 @@ function dongu() {
 
   if (oynat) {
     saat += dt * hiz;
-    while (adim < senaryo.length && senaryo[adim].t <= saat) senaryo[adim++].fn();
+    // Canlı akış varken maket senaryosu ilerlemez; ikisi birden oynarsa ofis yalan söyler.
+    if (!canli) while (adim < senaryo.length && senaryo[adim].t <= saat) senaryo[adim++].fn();
   }
 
   for (const a of aktorler) {
@@ -429,7 +434,9 @@ function sec(id) {
   document.getElementById('detay').innerHTML =
     `<h4 style="color:#${renk.toString(16).padStart(6, '0')}">${a.id}</h4>
      <div><span class="k">departman</span>${dep}</div>
-     <div><span class="k">model</span>${a.model} <span style="color:#6c7488">· masa ${MODEL_OLCU[a.model]}×</span></div>
+     <div><span class="k">model</span>${a.model === 'script'
+       ? '<span style="color:#6c7488">model yok — deterministik script</span>'
+       : a.model + ' <span style="color:#6c7488">· masa ' + MODEL_OLCU[a.model] + '×</span>'}</div>
      <div><span class="k">masa</span>${a.tur === 'ajan' ? 'kalıcı yok (hot-desk)' : 'kalıcı masa'}</div>
      <div><span class="k">durum</span><span style="color:#${(DURUM_RENK[a.durum] || 0x888).toString(16).padStart(6, '0')}">${a.durum}</span></div>
      <div><span class="k">görev</span>${a.not || a.gorev}</div>`;
@@ -456,10 +463,13 @@ function hudGuncelle() {
   let c = 0, t = 0, b = 0, h = 0;
   for (const a of aktorler) {
     if (a.tur !== 'ajan') continue;
-    if (a.durum === DURUM.CALISIYOR) c++;
-    else if (a.durum === DURUM.TOPLANTI) t++;
-    else if (a.durum === DURUM.HATA) h++;
-    else if (MOLADA.includes(a.durum) || a.durum === DURUM.YURUYOR) b++;
+    // Yürüyen ajan gideceği yere göre sayılır: masaya giden "çalışıyor",
+    // langırta giden "molada". Yoksa yürüyen herkes molada görünüyordu.
+    const d = a.durum === DURUM.YURUYOR ? (a.sonra || a.durum) : a.durum;
+    if (d === DURUM.CALISIYOR) c++;
+    else if (d === DURUM.TOPLANTI) t++;
+    else if (d === DURUM.HATA) h++;
+    else if (MOLADA.includes(d)) b++;
     const satir = $('r-' + a.id); if (!satir) continue;
     satir.querySelector('.n').style.background = '#' + (DURUM_RENK[a.durum] || 0x3a4052).toString(16).padStart(6, '0');
     satir.querySelector('.dr').textContent = a.durum === DURUM.GELMEDI ? '—' : a.durum;
@@ -475,6 +485,18 @@ function hudGuncelle() {
 $('oynat').onclick = () => { oynat = !oynat; $('oynat').textContent = oynat ? '⏸ Duraklat' : '▶ Oynat'; };
 $('hiz').onclick = () => { hiz = hiz === 1 ? 2 : hiz === 2 ? 4 : 1; $('hiz').textContent = 'Hız ×' + hiz; };
 $('atla').onclick = () => { const n = senaryo.find(s => s.t > saat + 1.5); if (n) saat = n.t - 0.3; };
+
+// ── canlı olay akışı ──
+akisBagla(ofis, {
+  canliyaGec() {
+    if (canli) return;
+    canli = true;
+    ofis.bastanBasla();              // maketten kalan figürleri temizle
+    $('atla').disabled = true;       // canlı akışta ileri sarmak anlamsız
+    $('atla').title = 'canlı akışta kapalı';
+  },
+  durumYaz(metin) { $('aciklama').textContent = metin; },
+});
 $('sifirla').onclick = () => ofis.bastanBasla();
 
 function boyutla() {
