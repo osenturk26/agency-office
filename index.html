@@ -1,83 +1,83 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Ajans Ofisi</title>
+<title>Agency Office</title>
 <style>
   :root{ --bg:#0b0d12; --panel:#13161e; --line:#232836; --ink:#e8ecf5; --dim:#8c94a8; --gold:#FFD54F; }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
     font:13px/1.5 ui-sans-serif,-apple-system,"SF Pro Text",Inter,system-ui,sans-serif}
   #app{display:flex;height:100%}
-  #sahne-sar{flex:1;position:relative;min-width:0}
+  #stage-wrap{flex:1;position:relative;min-width:0}
   canvas{display:block;width:100%;height:100%;cursor:grab}
 
-  #ust{position:absolute;inset:0 0 auto 0;height:54px;display:flex;align-items:center;gap:18px;
+  #topbar{position:absolute;inset:0 0 auto 0;height:54px;display:flex;align-items:center;gap:18px;
     padding:0 20px;background:linear-gradient(#0b0d12dd,#0b0d1200);pointer-events:none;z-index:4}
-  #ust .t{font-weight:650;letter-spacing:.3px}
-  #ust .t small{color:var(--dim);font-weight:400;margin-left:10px}
-  .sayaclar{display:flex;gap:15px;margin-left:auto}
-  .sy{display:flex;align-items:center;gap:6px;color:var(--dim);font-variant-numeric:tabular-nums}
-  .sy b{color:var(--ink);font-weight:600}
-  .nokta{width:8px;height:8px;border-radius:50%;flex:none}
+  #topbar .t{font-weight:650;letter-spacing:.3px}
+  #topbar .t small{color:var(--dim);font-weight:400;margin-left:10px}
+  .counters{display:flex;gap:15px;margin-left:auto}
+  .ct{display:flex;align-items:center;gap:6px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .ct b{color:var(--ink);font-weight:600}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none}
 
-  #alt{position:absolute;left:20px;bottom:18px;display:flex;gap:8px;align-items:center;z-index:4}
+  #controls{position:absolute;left:20px;bottom:18px;display:flex;gap:8px;align-items:center;z-index:4}
   button{background:#1b2029;color:var(--ink);border:1px solid var(--line);border-radius:8px;
     padding:8px 13px;font:inherit;cursor:pointer}
   button:hover{background:#242b38}
   button.p{background:var(--gold);color:#1a1405;border-color:transparent;font-weight:600}
-  #saat{color:var(--dim);font-variant-numeric:tabular-nums;margin-left:6px}
-  #ipucu{position:absolute;right:20px;bottom:18px;color:#596076;font-size:11px;z-index:4}
+  #clock{color:var(--dim);font-variant-numeric:tabular-nums;margin-left:6px}
+  #hint{position:absolute;right:20px;bottom:18px;color:#596076;font-size:11px;z-index:4}
 
-  #yan{width:318px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
-  #yan h3{margin:0;padding:15px 16px 11px;font-size:11px;letter-spacing:1px;text-transform:uppercase;
+  #side{width:318px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+  #side h3{margin:0;padding:15px 16px 11px;font-size:11px;letter-spacing:1px;text-transform:uppercase;
     color:var(--dim);border-bottom:1px solid var(--line)}
-  #kadro{flex:1;overflow-y:auto;padding:6px 0}
-  .satir{display:flex;align-items:center;gap:8px;padding:5px 14px;cursor:pointer;border-left:2px solid transparent}
-  .satir:hover{background:#1b2029}
-  .satir.acik{border-left-color:var(--gold);background:#1b2029}
-  .satir .ad{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-  .satir .dr{font-size:10px;color:var(--dim);white-space:nowrap}
-  .satir.sonuk .ad{color:#555c6e !important}
-  .rozet{font-size:9px;padding:1px 5px;border-radius:4px;background:#222838;color:var(--dim);
+  #roster{flex:1;overflow-y:auto;padding:6px 0}
+  .row{display:flex;align-items:center;gap:8px;padding:5px 14px;cursor:pointer;border-left:2px solid transparent}
+  .row:hover{background:#1b2029}
+  .row.open{border-left-color:var(--gold);background:#1b2029}
+  .row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+  .row .st{font-size:10px;color:var(--dim);white-space:nowrap}
+  .row.faded .name{color:#555c6e !important}
+  .badge{font-size:9px;padding:1px 5px;border-radius:4px;background:#222838;color:var(--dim);
     text-transform:uppercase;letter-spacing:.5px}
-  #detay{border-top:1px solid var(--line);padding:14px 16px;min-height:136px;font-size:12px}
-  #detay .k{color:var(--dim);display:inline-block;width:78px}
-  #detay h4{margin:0 0 9px;font-size:13px}
-  #aciklama{padding:11px 16px;color:#657087;font-size:11px;border-top:1px solid var(--line)}
+  #detail{border-top:1px solid var(--line);padding:14px 16px;min-height:136px;font-size:12px}
+  #detail .k{color:var(--dim);display:inline-block;width:78px}
+  #detail h4{margin:0 0 9px;font-size:13px}
+  #statusline{padding:11px 16px;color:#657087;font-size:11px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="sahne-sar">
-    <canvas id="sahne"></canvas>
-    <div id="ust">
-      <div class="t">AJANS OFİSİ <small id="faz">ofis kapalı</small></div>
-      <div class="sayaclar">
-        <div class="sy"><i class="nokta" style="background:#5BC98B"></i>çalışıyor <b id="s-calisiyor">0</b></div>
-        <div class="sy"><i class="nokta" style="background:#6AA9FF"></i>toplantıda <b id="s-toplanti">0</b></div>
-        <div class="sy"><i class="nokta" style="background:#B388FF"></i>molada <b id="s-bosta">0</b></div>
-        <div class="sy"><i class="nokta" style="background:#E5635F"></i>hata <b id="s-hata">0</b></div>
+  <div id="stage-wrap">
+    <canvas id="stage"></canvas>
+    <div id="topbar">
+      <div class="t">AGENCY OFFICE <small id="phase">office closed</small></div>
+      <div class="counters">
+        <div class="ct"><i class="dot" style="background:#5BC98B"></i>working <b id="c-working">0</b></div>
+        <div class="ct"><i class="dot" style="background:#6AA9FF"></i>in meetings <b id="c-meeting">0</b></div>
+        <div class="ct"><i class="dot" style="background:#B388FF"></i>on a break <b id="c-break">0</b></div>
+        <div class="ct"><i class="dot" style="background:#E5635F"></i>errors <b id="c-error">0</b></div>
       </div>
     </div>
-    <div id="alt">
-      <button class="p" id="oynat">⏸ Duraklat</button>
-      <button id="hiz">Hız ×1</button>
-      <button id="atla">Atla ⏭</button>
-      <button id="sifirla">Baştan</button>
-      <span id="saat">00:00</span>
+    <div id="controls">
+      <button class="p" id="play">⏸ Pause</button>
+      <button id="speed">Speed ×1</button>
+      <button id="skip">Skip ⏭</button>
+      <button id="reset">Restart</button>
+      <span id="clock">00:00</span>
     </div>
-    <div id="ipucu">sürükle: döndür · tekerlek: yakınlaş · ajana tıkla: detay</div>
+    <div id="hint">drag: orbit · wheel: zoom · click an agent for detail</div>
   </div>
 
-  <div id="yan">
-    <h3>Kadro — 35 ajan</h3>
-    <div id="kadro"></div>
-    <div id="detay"><h4 style="color:#657087">Bir ajana tıkla</h4>
-      <div style="color:#657087">Ofisteki figüre ya da listedeki satıra tıklayınca modeli,
-      departmanı ve o an ne yaptığı burada görünür.</div></div>
-    <div id="aciklama">akış yok · maket senaryosu — gerçek olaylar
-      <code>~/.ajans/son.jsonl</code> dosyasından gelir.</div>
+  <div id="side">
+    <h3>Roster — 35 agents</h3>
+    <div id="roster"></div>
+    <div id="detail"><h4 style="color:#657087">Click an agent</h4>
+      <div style="color:#657087">Click a figure in the office or a row in the list and its
+      model, department and what it is working on appear here.</div></div>
+    <div id="statusline">no stream · sample scenario — real events come from
+      <code>~/.agency/latest.jsonl</code>.</div>
   </div>
 </div>
 
@@ -87,6 +87,6 @@
     "three/": "./vendor/"
 } }
 </script>
-<script type="module" src="./js/ana.js"></script>
+<script type="module" src="./js/main.js"></script>
 </body>
 </html>
